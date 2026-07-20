@@ -91,30 +91,30 @@ jobs:
         
     - name: Build XQuartz
       run: |
+        # Two prior runs got killed with no error message partway through
+        # this step (a real gap in the log, confirmed via the log blob's own
+        # Last-Modified timestamp -- not a log-retrieval artifact), consistent
+        # with the runner running out of disk or memory. Sample both every
+        # 30s in the background so we have data either way instead of
+        # guessing again.
+        (while true; do
+          echo "=== $(date -u +%H:%M:%S) ==="
+          df -h /
+          vm_stat
+          sleep 30
+        done) > /tmp/resource-monitor.log 2>&1 &
+        MONITOR_PID=$!
         ./compile.sh
-        
-    - name: Create DMG
-      run: |
-        PKG_FILE=$(ls XQuartz-*.pkg 2>/dev/null || true)
-        if [ -n "$PKG_FILE" ]; then
-          mkdir -p dmg_content
-          cp "$PKG_FILE" dmg_content/
-          hdiutil create -volname "XQuartz Installer" -srcfolder dmg_content -ov -format UDZO XQuartz.dmg
-        else
-          # Fallback if PKG is not generated
-          echo "PKG file not found, creating DMG from DESTDIR directly..."
-          if [ -d build/XQuartz.dest/Applications/Utilities/XQuartz.app ]; then
-             mkdir -p dmg_content
-             cp -r build/XQuartz.dest/Applications/Utilities/XQuartz.app dmg_content/
-             hdiutil create -volname "XQuartz" -srcfolder dmg_content -ov -format UDZO XQuartz.dmg
-          else
-             echo "Failed to find built artifacts."
-             exit 1
-          fi
-        fi
-        
-    - name: Upload Artifact
+        BUILD_EXIT=$?
+        kill "${MONITOR_PID}" 2>/dev/null || true
+        exit ${BUILD_EXIT}
+
+    - name: Show resource usage during build
+      if: always()
+      run: cat /tmp/resource-monitor.log || echo "no monitor log captured"
+
+    - name: Upload Installer PKG
       uses: actions/upload-artifact@v4
       with:
-        name: XQuartz-DMG
-        path: XQuartz.dmg
+        name: XQuartz-Installer
+        path: XQuartz-*.pkg
