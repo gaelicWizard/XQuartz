@@ -76,6 +76,9 @@ SDKROOT_i386=/Library/Developer/CommandLineTools/SDKs/MacOSX10.13.sdk
 
 SDKROOT_XQUARTZ_OVERLAY=/Library/Developer/CommandLineTools/SDKs/XQuartzUpdates.sdk
 
+#export DEVELOPER_DIR="/Applications/OlderXcodes/Xcode-26.6.0.app/Contents/Developer"
+#export SDKROOT="/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk"
+
 SPARKLE_PUBLIC_EDKEY="pgjiBdCBJJg1rSqFR3GtMPXaRKcU9Jjeh6OqfkH4j+8="
 if [ "${APPLICATION_VERSION_STRING}" != "${APPLICATION_VERSION_STRING/alpha/}" ] ; then
     SPARKLE_FEED_URL="https://www.xquartz.org/releases/sparkle-r1/alpha.xml"
@@ -248,6 +251,8 @@ setup_environment() {
     if has i386 ${archs} ; then
         sdkdir=${SDKROOT_i386}
         cpp_arch_flags="-arch i386"
+    else
+        sdkdir=$(xcrun --show-sdk-path)
     fi
 
     export CPPFLAGS="${sdkdir:+-isysroot ${sdkdir}} ${cpp_arch_flags} -I${DESTDIR}${PREFIX}/include -F${DESTDIR}${APPLICATION_PATH}/XQuartz.app/Contents/Frameworks -DFAIL_HARD"
