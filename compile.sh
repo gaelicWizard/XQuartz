@@ -323,6 +323,9 @@ do_autotools_build() {
 
     local PATH="${DESTDIR}${PREFIX}/bin:${BUILD_TOOLS_PREFIX_STD}/bin:/usr/bin:/bin:/usr/sbin:/sbin"
     export PATH
+    
+    local CONFIG_SITE="${BASE_DIR}/config.site"
+    export CONFIG_SITE
 
     PROJECT=$(basename $(pwd))
 
