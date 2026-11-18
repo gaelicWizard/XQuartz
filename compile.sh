@@ -1058,7 +1058,7 @@ mv ${DESTDIR}${PREFIX}/lib/libXt.6.dylib ${DESTDIR}${PREFIX}/lib/flat_namespace
 #sudo mv ${PREFIX}/lib/libXt.6.dylib ${PREFIX}/lib/flat_namespace
 
 do_autotools_build src/xorg/lib/libXt LIB
-do_autotools_build src/xorg/lib/libXmu LIB
+SKIP_AUTORECONF=NO do_autotools_build src/xorg/lib/libXmu LIB
 do_autotools_build src/xorg/lib/libXpm LIB
 
 # Bincompat
@@ -1110,7 +1110,7 @@ do_autotools_build src/xorg/app/luit EXEC
 do_meson_build src/xorg/app/mkfontscale EXEC
 do_meson_build src/xorg/app/oclock EXEC
 do_meson_build src/xorg/app/quartz-wm EXEC
-do_meson_build src/xorg/app/rgb EXEC
+SKIP_AUTORECONF=NO do_autotools_build src/xorg/app/rgb EXEC
 do_meson_build src/xorg/app/sessreg EXEC
 do_meson_build src/xorg/app/setxkbmap EXEC
 do_meson_build src/xorg/app/showfont EXEC
@@ -1134,7 +1134,7 @@ do_meson_build src/xorg/app/xev EXEC
 do_meson_build src/xorg/app/xeyes EXEC
 do_meson_build src/xorg/app/xfd EXEC
 do_meson_build src/xorg/app/xfontsel EXEC
-do_autotools_build src/xorg/app/xfs EXEC
+SKIP_AUTORECONF=NO do_autotools_build src/xorg/app/xfs EXEC
 do_meson_build src/xorg/app/xfsinfo EXEC
 do_meson_build src/xorg/app/xgamma EXEC
 do_meson_build src/xorg/app/xgc EXEC
@@ -1158,7 +1158,7 @@ do_autotools_build src/xorg/app/xman EXEC
 do_meson_build src/xorg/app/xmessage EXEC
 do_autotools_build src/xorg/app/xmh EXEC
 do_meson_build src/xorg/app/xmodmap EXEC
-do_autotools_build src/xorg/app/xmore EXEC
+SKIP_AUTORECONF=NO do_autotools_build src/xorg/app/xmore EXEC
 do_meson_build src/xorg/app/xpr EXEC
 do_meson_build src/xorg/app/xprop EXEC
 do_meson_build src/xorg/app/xrandr EXEC
@@ -1167,7 +1167,7 @@ do_meson_build src/xorg/app/xrefresh EXEC
 do_meson_build src/xorg/app/xscope EXEC
 do_meson_build src/xorg/app/xset EXEC
 do_meson_build src/xorg/app/xsetroot EXEC
-do_autotools_build src/xorg/app/xsm EXEC
+SKIP_AUTORECONF=NO do_autotools_build src/xorg/app/xsm EXEC
 do_meson_build src/xorg/app/xstdcmap EXEC
 do_meson_build src/xorg/app/xvinfo EXEC
 do_meson_build src/xorg/app/xwd EXEC
@@ -1266,6 +1266,7 @@ fi # INCREMENTAL
 do_meson_build src/xquartz/xserver EXEC
 install -m 0755 -d "${DESTDIR}${APPLICATION_PATH}/Xquartz.app/Contents/lib"
 ln -f "${DESTDIR}${PREFIX}/lib/lib"{pixman-1.0,Xfont2.2,Xdmcp.6,AppleWM.7,Xfixes.3,X11.6,Xau.6}.dylib "${DESTDIR}${APPLICATION_PATH}/Xquartz.app/Contents/lib"
+ln -f "${DESTDIR}${PREFIX}/bin/Xquartz" "${DESTDIR}${APPLICATION_PATH}/Xquartz.app/Contents/MacOS"
 install -m 0755 -d "${DESTDIR}${APPLICATION_PATH}/Xquartz.app/Contents/LaunchServices"
 ln -f "${DESTDIR}${PREFIX}/libexec/privileged_startx" "${DESTDIR}${APPLICATION_PATH}/Xquartz.app/Contents/LaunchServices"
 
