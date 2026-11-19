@@ -1,4 +1,4 @@
-#!/bin/sh -x -e
+#!/bin/bash -x -e
 # Note that the build system needs to be macOS 11.3 or newer, Intel or Apple Silicon
 #
 # Before building, be sure to checkout sources and configure the system:
@@ -252,7 +252,7 @@ setup_environment() {
 
     export CPPFLAGS="${sdkdir:+-isysroot ${sdkdir}} ${cpp_arch_flags} -I${DESTDIR}${PREFIX}/include -F${DESTDIR}${APPLICATION_PATH}/XQuartz.app/Contents/Frameworks -DFAIL_HARD"
     export CFLAGS="${sdkdir:+-isysroot ${sdkdir}} ${arch_flags} ${OPT_CFLAGS} ${DEBUG_CFLAGS} ${HARDENING_CFLAGS} ${WARNING_CFLAGS}"
-    export LDFLAGS="${sdkdir:+-isysroot ${sdkdir}} ${arch_flags} -L${DESTDIR}${PREFIX}/lib -F${DESTDIR}${APPLICATION_PATH}/XQuartz.app/Contents/Frameworks"
+    export LDFLAGS="${sdkdir:+-isysroot ${sdkdir}} ${arch_flags} -L${DESTDIR}${PREFIX}/lib -F${DESTDIR}${APPLICATION_PATH}/XQuartz.app/Contents/Frameworks -Wl,-headerpad,0x80"
 
     if [[ -d "${SDKROOT_XQUARTZ_OVERLAY}" ]] ; then
         export CPPFLAGS="${CPPFLAGS} -I${SDKROOT_XQUARTZ_OVERLAY}/usr/include"
@@ -370,15 +370,6 @@ do_autotools_build() {
         ;;
     esac
 
-    # Remove LC_RPATHs that the compiler adds for sanitizers (we set our own)
-    find "${DESTDIR}.lipo.fat" -type f | while read file ; do
-        if /usr/bin/file "${file}" | grep -q "Mach-O" ; then
-            if has ${config} ${SANITIZER_CONFIGS} ; then
-                install_name_tool -delete_rpath "${SANITIZER_LIB_DIR_SRC}" "${file}" >& /dev/null || true
-            fi
-        fi
-    done
-
     ditto "${DESTDIR}.lipo.fat" "${DESTDIR}"
     #sudo ditto "${DESTDIR}.lipo.fat" /
 
@@ -397,6 +388,8 @@ do_autotools_build_sub() {
 
     setup_environment ${config} ${archs} || die "Failed to setup environment"
 
+    #mkdir -p "${project_dir}/build.${set}" && pushd "${project_dir}/build.${set}" || die "Failed to cd to build directory"
+
     ${SCAN_BUILD} ./configure --prefix=${PREFIX} --disable-static --enable-docs --enable-devel-docs --enable-builddocs --with-doxygen --with-xmlto --with-fop $(eval echo $(cat "${confopt_file}")) || die "Could not configure in $(pwd)"
 
     [[ "${SKIP_CLEAN}" == "YES" && "${set}" == "fat" ]] || ${MAKE} clean || die "Unable to make clean in $(pwd)"
@@ -404,6 +397,8 @@ do_autotools_build_sub() {
     ${SCAN_BUILD} ${MAKE} ${MAKE_OPTS} || die "Could not make in $(pwd)"
 
     ${MAKE} install DESTDIR=${DESTDIR}.lipo.${set} || die "Could not make install in $(pwd)"
+
+    adjust_LC_RPATHs
 
     # Prune the .la files that we don't want
     rm -f ${DESTDIR}.lipo.${set}${PREFIX}/lib/*.la
@@ -483,22 +478,12 @@ do_meson_build() {
     # https://github.com/mesonbuild/meson/issues/8206
     for arch in ${archs} ; do
         setup_environment ${config} ${arch} || die "Failed to setup environment"
+        [[ "${SKIP_CLEAN}" == "YES" ]] || rm -rf "build.${arch}"
         meson build.${arch} -Dprefix=${PREFIX} -Dbuild.pkg_config_path="${PKG_CONFIG_PATH}" $(eval echo $(cat "$(find_confopt_file "${project_dir}" ${arch})")) --cross-file ${meson_cross_dir}/${arch}-darwin-xquartz || die "Could not configure in $(pwd)"
         ninja --verbose -C build.${arch} || die "Failed to compile in $(pwd)"
         DESTDIR="${DESTDIR}.lipo.${arch}" ninja --verbose -C build.${arch} install || die "Failed to install in $(pwd)"
 
-
-        # adjust LC_RPATHs
-        if has ${config} ${SANITIZER_CONFIGS} ; then
-            find "${DESTDIR}.lipo.${arch}" -type f | while read file ; do
-                if /usr/bin/file "${file}" | grep -q "Mach-O" ; then
-
-                    # remove LC_RPATHs that the compiler adds for sanitizers (we set our own)
-                    install_name_tool -delete_rpath "${SANITIZER_LIB_DIR_SRC}" "${file}" >& /dev/null || true
-
-                fi
-            done
-        fi
+        adjust_LC_RPATHs
 
         # Prune the .la files that we don't want
         rm -f "${DESTDIR}.lipo.${arch}${PREFIX}/lib"/*.la
@@ -545,6 +530,7 @@ do_cmake_build() {
 
     for arch in ${archs} ; do
         setup_environment ${config} ${arch} || die "Failed to setup environment"
+        [[ "${SKIP_CLEAN}" == "YES" ]] || rm -rf "build.${arch}"
         mkdir -p "${project_dir}/build.${arch}" || die "Failed to create build directory: ${project_dir}/build.${arch}"
         cd "${project_dir}/build.${arch}" || die "Could not change directory to ${project_dir}/build.${arch}"
 
@@ -584,6 +570,8 @@ do_cmake_build() {
         do_lipo ${lipo_args}
     fi
 
+    adjust_LC_RPATHs
+
     ditto "${DESTDIR}.lipo.fat" "${DESTDIR}"
     #sudo ditto "${DESTDIR}.lipo.fat" /
 
@@ -591,22 +579,73 @@ do_cmake_build() {
     rm -rf "${DESTDIR}".lipo.*
 popd; }
 
+adjust_LC_RPATHs() {
+    # Since this opens and reads every single file, try to do it with as little overhead as humanly possible.
+    # (fork(2) is expensive on macOS)
+    seen_files=$'\n'
+    while IFS= read -r line; do
+      # Split on the first ": " into filename and file description
+      [[ $line != /* ]] && continue
+      line="${line// (for architecture *):/:}"
+      file="${line%%:*}"
+      desc="${line#*: }"
+
+      if [[ "$desc" == *"Mach-O"* && "$seen_files" != *$'\n'"$file"$'\n'* ]]; then
+          seen_files+="$file"$'\n'
+          # Remove LC_RPATHs that the compiler adds for sanitizers (we set our own)
+          if has ${config} ${SANITIZER_CONFIGS} ; then
+              install_name_tool -delete_rpath "${SANITIZER_LIB_DIR_SRC}" "${file}" >/dev/null 2>&1 || true
+          fi
+
+          # Run otool once per file and reuse the output
+          otool_out="$(otool -L "${file}")"
+          has_rpath=false
+          seen_libs=$'\n'
+
+          while read -r lib _ ; do
+              if [[ "$lib" != *: && "$lib" == /opt/X11/lib* && "$seen_libs" != *$'\n'"$lib"$'\n'* ]]; then
+                  install_name_tool -change "${lib}" "@rpath/${lib##*/}" "${file}"
+                  seen_libs+="$lib"$'\n'
+                  has_rpath=true
+              fi
+          done <<< "$otool_out"
+
+          # Check if it already had @rpath or if we just rewrote a path to @rpath
+          if [[ "$has_rpath" == true || "$otool_out" == *"@rpath"* ]]; then
+              install_name_tool -add_rpath "@loader_path/../lib" "${file}"
+              #install_name_tool -add_rpath "@executable_path/../lib" "${file}"
+              install_name_tool -add_rpath "/opt/X11/lib" "${file}"
+          fi
+      fi
+    done < <(find -P "${DESTDIR}.lipo.${set:-${arch:-fat}}" -type f -perm +700 -exec /usr/bin/file {} +)
+}
+
 do_checks() {
-    find "${DESTDIR}" -type f | while read file ; do
-        if /usr/bin/file "${file}" | grep -q "Mach-O" ; then
-            if otool -L "${file}" | grep -q "/opt/local" ; then
+    # Since this opens and reads every single file, try to do it with as little overhead as humanly possible.
+    while IFS= read -r line; do
+        # Split on the first ": " into filename and file description
+        [[ $line != /* ]] && continue
+        line="${line// (for architecture *):/:}"
+        file="${line%%:*}"
+        desc="${line#*: }"
+
+        if [[ "$desc" == *"Mach-O"* ]]; then
+            # Run otool once per file and reuse the output
+            otool_out="$(otool -L "${file}")"
+            
+            if [[ "$otool_out" == *"/opt/local"* ]]; then
                 die "=== ${file} links against an invalid library ==="
             fi
 
-            if otool -L "${file}" | grep -q "/usr/local" ; then
+            if [[ "$otool_out" == *"/usr/local"* ]]; then
                 die "=== ${file} links against an invalid library ==="
             fi
 
-            if otool -L "${file}" | grep -q "${BUILD_TOOLS_PREFIX_STD}" ; then
+            if [[ "$otool_out" == *"${BUILD_TOOLS_PREFIX_STD}"* ]]; then
                 die "=== ${file} links against an invalid library ==="
             fi
 
-            if otool -L "${file}" | grep -q "${BUILD_TOOLS_PREFIX_CMAKE}" ; then
+            if [[ "$otool_out" == *"${BUILD_TOOLS_PREFIX_CMAKE}"* ]]; then
                 die "=== ${file} links against an invalid library ==="
             fi
 
@@ -632,7 +671,7 @@ do_checks() {
                 die "=== ${file} has a weak link ==="
             fi
         fi
-    done
+    done < <(find -P "${DESTDIR}" -type f -exec /usr/bin/file {} +)
 }
 
 do_removals() {
@@ -721,7 +760,7 @@ do_strip_sign_dsyms() {
             cp "${file}" "${SYM_ROOT}"
 
             if [ -z "${SANITIZER_CONFIGS}" ] ; then
-                strip -S "${file}"
+				strip -S "${file}"
             fi
         fi
     done
@@ -961,7 +1000,7 @@ do_meson_build src/xorg/util/lndir EXEC
 
 do_autotools_build src/xorg/font/util LIB
 
-do_autotools_build src/xorg/lib/libxtrans LIB
+SKIP_AUTORECONF=no do_autotools_build src/xorg/lib/libxtrans LIB
 do_meson_build src/xorg/lib/pthread-stubs LIB
 
 do_meson_build src/xorg/lib/libXau LIB
@@ -1037,7 +1076,7 @@ do_meson_build src/xorg/data/bitmaps EXEC
 do_meson_build src/xorg/app/appres EXEC
 do_meson_build src/xorg/app/bitmap EXEC
 do_meson_build src/xorg/app/editres EXEC
-do_meson_build src/xorg/app/fonttosfnt EXEC
+SKIP_AUTORECONF=NO do_autotools_build src/xorg/app/fonttosfnt EXEC
 do_meson_build src/xorg/app/fslsfonts EXEC
 do_meson_build src/xorg/app/fstobdf EXEC
 do_meson_build src/xorg/app/iceauth EXEC
