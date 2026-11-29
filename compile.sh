@@ -1140,7 +1140,7 @@ do_autotools_build src/xorg/app/xman EXEC
 do_meson_build src/xorg/app/xmessage EXEC
 do_autotools_build src/xorg/app/xmh EXEC
 do_meson_build src/xorg/app/xmodmap EXEC
-do_autotools_build src/xorg/app/xmore EXEC
+SKIP_AUTORECONF=NO do_autotools_build src/xorg/app/xmore EXEC
 do_meson_build src/xorg/app/xpr EXEC
 do_meson_build src/xorg/app/xprop EXEC
 do_meson_build src/xorg/app/xrandr EXEC
