@@ -622,7 +622,7 @@ adjust_LC_RPATHs() {
               install_name_tool -add_rpath "/opt/X11/lib" "${file}"
           fi
       fi
-    done < <(find -P "${DESTDIR}.lipo.${set}" -type f -exec /usr/bin/file {} +)
+    done < <(find -P "${DESTDIR}.lipo.${set:-${arch:-fat}}" -type f -exec /usr/bin/file {} +)
 }
 
 do_checks() {
