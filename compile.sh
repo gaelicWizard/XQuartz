@@ -382,6 +382,8 @@ do_autotools_build() {
         ;;
     esac
 
+    adjust_LC_RPATHs "${DESTDIR}.lipo.fat"
+
     ditto "${DESTDIR}.lipo.fat" "${DESTDIR}"
     #sudo ditto "${DESTDIR}.lipo.fat" /
 
@@ -409,8 +411,6 @@ do_autotools_build_sub() {
     ${SCAN_BUILD} ${MAKE} ${MAKE_OPTS} || die "Could not make in $(pwd)"
 
     ${MAKE} install DESTDIR=${DESTDIR}.lipo.${set} || die "Could not make install in $(pwd)"
-
-    adjust_LC_RPATHs
 
     # Prune the .la files that we don't want
     rm -f ${DESTDIR}.lipo.${set}${PREFIX}/lib/*.la
@@ -496,8 +496,6 @@ do_meson_build() {
         ninja --verbose -C build.${arch} || die "Failed to compile in $(pwd)"
         DESTDIR="${DESTDIR}.lipo.${arch}" ninja --verbose -C build.${arch} install || die "Failed to install in $(pwd)"
 
-        adjust_LC_RPATHs
-
         # Prune the .la files that we don't want
         rm -f "${DESTDIR}.lipo.${arch}${PREFIX}/lib"/*.la
     done
@@ -511,6 +509,8 @@ do_meson_build() {
         done
         do_lipo ${lipo_args}
     fi
+
+    adjust_LC_RPATHs "${DESTDIR}.lipo.fat"
 
     ditto "${DESTDIR}.lipo.fat" "${DESTDIR}"
     #sudo ditto "${DESTDIR}.lipo.fat" /
@@ -584,7 +584,7 @@ do_cmake_build() {
         do_lipo ${lipo_args}
     fi
 
-    adjust_LC_RPATHs
+    adjust_LC_RPATHs "${DESTDIR}.lipo.fat"
 
     ditto "${DESTDIR}.lipo.fat" "${DESTDIR}"
     #sudo ditto "${DESTDIR}.lipo.fat" /
@@ -594,34 +594,42 @@ do_cmake_build() {
 popd; }
 
 adjust_LC_RPATHs() {
+    local dest_fat="$1"
+    shift || die "Invalid usage of adjust_LC_RPATHs"
+    local seen_files line file desc last_file otool_out has_rpath seen_libs lib _
     # Since this opens and reads every single file, try to do it with as little overhead as humanly possible.
     # (fork(2) is expensive on macOS)
-    seen_files=$'\n'
     while IFS= read -r line; do
-      # Split on the first ": " into filename and file description
+        # drop not-paths (sometimes output overflows a line somewhere and we end up with the end of some string)
       [[ $line != /* ]] && continue
-      line="${line// (for architecture *):/:}"
+      # Split on the first ": " into filename and file description
       file="${line%%:*}"
-      desc="${line#*: }"
+      file="${file%% \(for architecture *\)}"
+      desc="${line#*:[[:space:]]}"
+      desc="${desc#${desc%%[\![:space:]]*}}"
+      
+      # skip duplicate per-arch listings
+      [[ "$file" == "$last_file" ]] && continue
+      last_file="$file"
 
-      if [[ "${desc}" == *"Mach-O"* && "$seen_files" != *$'\n'"$file"$'\n'* ]]; then
-          seen_files+="$file"$'\n'
+      if [[ "${desc}" == *"Mach-O"* ]]; then
           # Remove LC_RPATHs that the compiler adds for sanitizers (we set our own)
           if has ${config} ${SANITIZER_CONFIGS} ; then
               install_name_tool -delete_rpath "${SANITIZER_LIB_DIR_SRC}" "${file}" >/dev/null 2>&1 || true
           fi
 
           # Run otool once per file and reuse the output
-          otool_out="$(otool -L "${file}")"
+          otool_out="$(otool -L "${file}" | sort -u)"
           has_rpath=false
-          seen_libs=$'\n'
+          last_lib=
 
           while read -r lib _ ; do
-              if [[ "$lib" != *: && "$lib" == /opt/X11/lib* && "$seen_libs" != *$'\n'"$lib"$'\n'* ]]; then
+              if [[ "$lib" == /opt/X11/lib* && "$lib" != "$file" && "$lib" != "$last_lib" ]]; then
                   install_name_tool -change "${lib}" "@rpath/${lib##*/}" "${file}"
-                  seen_libs+="$lib"$'\n'
                   has_rpath=true
+                  last_lib="$lib"
               fi
+              sleep 0.2
           done <<< "$otool_out"
 
           # Check if it already had @rpath or if we just rewrote a path to @rpath
@@ -629,9 +637,10 @@ adjust_LC_RPATHs() {
               install_name_tool -add_rpath "@loader_path/../lib" "${file}"
               #install_name_tool -add_rpath "@executable_path/../lib" "${file}"
               install_name_tool -add_rpath "/opt/X11/lib" "${file}"
+              sleep 0.2
           fi
       fi
-    done < <(find -P "${DESTDIR}.lipo.${set:-${arch:-fat}}" -type f -perm +700 -exec /usr/bin/file {} +)
+    done < <(find -P "$dest_fat" -type f -perm +x -exec /usr/bin/file {} +)
 }
 
 do_checks() {
