@@ -304,6 +304,12 @@ do_patches() {
     fi
 }
 
+set_tab_title() {
+    local OSC=$'\e]' ST=$'\e\\'
+
+    printf "${OSC?}2;%s${ST?}" "$1"
+}
+
 # Precondition for all do_*_build():
 #   $1 is the module to build
 #
@@ -321,6 +327,7 @@ do_autotools_build() {
     local config=${2}
     local variable="ARCHS_${config}"
     local archs=${!variable}
+    set_tab_title "$1"
 
     local patches_dir="${project_dir}.patches"
 
@@ -461,6 +468,7 @@ do_meson_build() {
     local config=${2}
     local variable="ARCHS_${config}"
     local archs=${!variable}
+    set_tab_title "$1"
 
     local patches_dir="${project_dir}.patches"
     local meson_cross_dir="${BASE_DIR}/meson_support/meson/cross"
@@ -518,6 +526,7 @@ do_cmake_build() {
     local variable="ARCHS_${config}"
     local archs=${!variable}
     local cmake_archs
+    set_tab_title "$1"
 
     local patches_dir="${project_dir}.patches"
 
@@ -595,7 +604,7 @@ adjust_LC_RPATHs() {
       file="${line%%:*}"
       desc="${line#*: }"
 
-      if [[ "$desc" == *"Mach-O"* && "$seen_files" != *$'\n'"$file"$'\n'* ]]; then
+      if [[ "${desc}" == *"Mach-O"* && "$seen_files" != *$'\n'"$file"$'\n'* ]]; then
           seen_files+="$file"$'\n'
           # Remove LC_RPATHs that the compiler adds for sanitizers (we set our own)
           if has ${config} ${SANITIZER_CONFIGS} ; then
