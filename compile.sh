@@ -350,7 +350,8 @@ do_autotools_build() {
     xterm)
         ;;
     *)
-		if [ ! -f configure -o "${SKIP_AUTORECONF}" != "YES" ] ; then
+        grep -q 'tap-driver.sh' < ./configure.ac && [[ ! -e 'tap-driver.sh' ]] && SKIP_AUTORECONF='tap-driver.sh'
+        if [[ "${SKIP_AUTORECONF}" != "YES" || "configure.ac" -nt "configure" || "Makefile.am" -nt "Makefile.in" ]] ; then
             # With more recent tools, the m4 directory isn't created and is an error if not present... /shrug
             mkdir -p m4
             autoreconf -fvi || die "Unable to autoreconf in $(pwd)"
