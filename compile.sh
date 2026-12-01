@@ -343,6 +343,9 @@ do_autotools_build() {
 
     do_patches "${patches_dir}"
 
+    # make sure the project dir doesn't have any remnants of a ./configure or the build.$set subfolder won't configure
+    make distclean || true
+
     case ${PROJECT} in
     xterm)
         ;;
@@ -402,11 +405,11 @@ do_autotools_build_sub() {
 
     setup_environment ${config} ${archs} || die "Failed to setup environment"
 
-    #mkdir -p "${project_dir}/build.${set}" && pushd "${project_dir}/build.${set}" || die "Failed to cd to build directory"
+    mkdir -p "${project_dir}/build.${set}" && pushd "${project_dir}/build.${set}" || die "Failed to cd to build directory"
 
-    ${SCAN_BUILD} ./configure --prefix=${PREFIX} --disable-static --enable-docs --enable-devel-docs --enable-builddocs --with-doxygen --with-xmlto --with-fop $(eval echo $(cat "${confopt_file}")) || die "Could not configure in $(pwd)"
+    ${SCAN_BUILD} ../configure --prefix=${PREFIX} --disable-static --enable-docs --enable-devel-docs --enable-builddocs --with-doxygen --with-xmlto --with-fop $(eval echo $(cat "${confopt_file}")) || die "Could not configure in $(pwd)"
 
-    [[ "${SKIP_CLEAN}" == "YES" && "${set}" == "fat" ]] || ${MAKE} clean || die "Unable to make clean in $(pwd)"
+    [[ "${SKIP_CLEAN}" == "YES" ]] || ${MAKE} clean || die "Unable to make clean in $(pwd)"
 
     ${SCAN_BUILD} ${MAKE} ${MAKE_OPTS} || die "Could not make in $(pwd)"
 
@@ -414,6 +417,7 @@ do_autotools_build_sub() {
 
     # Prune the .la files that we don't want
     rm -f ${DESTDIR}.lipo.${set}${PREFIX}/lib/*.la
+    popd
 }
 
 # Lipo out multiple ${DESTDIR}.<set> into ${DESTDIR}.fat
