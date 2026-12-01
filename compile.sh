@@ -350,7 +350,7 @@ do_autotools_build() {
     xterm)
         ;;
     *)
-        if [ ! -f configure -o "${SKIP_AUTORECONF}" != "YES" ] ; then
+		if [ ! -f configure -o "${SKIP_AUTORECONF}" != "YES" ] ; then
             # With more recent tools, the m4 directory isn't created and is an error if not present... /shrug
             mkdir -p m4
             autoreconf -fvi || die "Unable to autoreconf in $(pwd)"
@@ -758,6 +758,7 @@ do_removals() {
 }
 
 do_strip_sign_dsyms() {
+    set_tab_title "$FUNCNAME"
     if [ -d "${PKG_ROOT}" ] ; then
         rm -rf "${PKG_ROOT}"
     fi
@@ -820,6 +821,7 @@ return
 }
 
 do_sym_tarball() {
+    set_tab_title "$FUNCNAME"
     OUTPUT_TARBALL="${BASE_DIR}"/XQuartz-${APPLICATION_VERSION_STRING}.dSYMS.tar.bz2
 
     cd "${SYM_ROOT}"
@@ -828,6 +830,7 @@ do_sym_tarball() {
 }
 
 do_pkg() {
+    set_tab_title "$FUNCNAME"
     PKG_CONFIG_ROOT="${BASE_DIR}"/pkg
     PKG_COMPONENT_PLIST="${PKG_CONFIG_ROOT}"/XQuartzComponent.plist
     PKG_REQUIREMENTS_PLIST="${PKG_CONFIG_ROOT}"/XQuartzRequirements.plist
@@ -850,6 +853,7 @@ do_pkg() {
 }
 
 do_notarize() {
+    set_tab_title "$FUNCNAME"
     PKG="${BASE_DIR}"/XQuartz-${APPLICATION_VERSION_STRING}.pkg
 
     NOTARYTOOL_USER_FILE="${BASE_DIR}"/pkg/notarytool.user
@@ -875,6 +879,7 @@ do_notarize() {
 }
 
 do_dist() {
+    set_tab_title "$FUNCNAME"
     PKG="${BASE_DIR}"/XQuartz-${APPLICATION_VERSION_STRING}.pkg
     SYM_TARBALL="${BASE_DIR}"/XQuartz-${APPLICATION_VERSION_STRING}.dSYMS.tar.bz2
 
@@ -985,7 +990,7 @@ if [ -n "${SANITIZER_CONFIGS}" ] ; then
     #sudo install -o root -g wheel -m 0755 -d ${SANITIZER_LIB_DIR}
 
     for dylib in ${SANITIZER_LIBS} ; do
-		install -m 0755 ${SANITIZER_LIB_DIR_SRC}/${dylib} ${DESTDIR}${SANITIZER_LIB_DIR}
+        install -m 0755 ${SANITIZER_LIB_DIR_SRC}/${dylib} ${DESTDIR}${SANITIZER_LIB_DIR}
         #sudo install -o root -g wheel -m 0755 ${SANITIZER_LIB_DIR_SRC}/${dylib} ${SANITIZER_LIB_DIR}
     done
 fi
@@ -1052,7 +1057,7 @@ do_meson_build src/xorg/util/lndir EXEC
 
 do_autotools_build src/xorg/font/util LIB
 
-SKIP_AUTORECONF=no do_autotools_build src/xorg/lib/libxtrans LIB
+do_autotools_build src/xorg/lib/libxtrans LIB
 do_meson_build src/xorg/lib/pthread-stubs LIB
 
 do_meson_build src/xorg/lib/libXau LIB
@@ -1086,7 +1091,7 @@ mv ${DESTDIR}${PREFIX}/lib/libXt.6.dylib ${DESTDIR}${PREFIX}/lib/flat_namespace
 #sudo mv ${PREFIX}/lib/libXt.6.dylib ${PREFIX}/lib/flat_namespace
 
 do_autotools_build src/xorg/lib/libXt LIB
-SKIP_AUTORECONF=NO do_autotools_build src/xorg/lib/libXmu LIB
+do_autotools_build src/xorg/lib/libXmu LIB
 do_autotools_build src/xorg/lib/libXpm LIB
 
 # Bincompat
@@ -1128,7 +1133,7 @@ do_meson_build src/xorg/data/bitmaps EXEC
 do_meson_build src/xorg/app/appres EXEC
 do_meson_build src/xorg/app/bitmap EXEC
 do_meson_build src/xorg/app/editres EXEC
-SKIP_AUTORECONF=NO do_autotools_build src/xorg/app/fonttosfnt EXEC
+do_autotools_build src/xorg/app/fonttosfnt EXEC
 do_meson_build src/xorg/app/fslsfonts EXEC
 do_meson_build src/xorg/app/fstobdf EXEC
 do_meson_build src/xorg/app/iceauth EXEC
@@ -1138,7 +1143,7 @@ do_autotools_build src/xorg/app/luit EXEC
 do_meson_build src/xorg/app/mkfontscale EXEC
 do_meson_build src/xorg/app/oclock EXEC
 do_meson_build src/xorg/app/quartz-wm EXEC
-SKIP_AUTORECONF=NO do_autotools_build src/xorg/app/rgb EXEC
+do_autotools_build src/xorg/app/rgb EXEC
 do_meson_build src/xorg/app/sessreg EXEC
 do_meson_build src/xorg/app/setxkbmap EXEC
 do_meson_build src/xorg/app/showfont EXEC
@@ -1162,7 +1167,7 @@ do_meson_build src/xorg/app/xev EXEC
 do_meson_build src/xorg/app/xeyes EXEC
 do_meson_build src/xorg/app/xfd EXEC
 do_meson_build src/xorg/app/xfontsel EXEC
-SKIP_AUTORECONF=NO do_autotools_build src/xorg/app/xfs EXEC
+do_autotools_build src/xorg/app/xfs EXEC
 do_meson_build src/xorg/app/xfsinfo EXEC
 do_meson_build src/xorg/app/xgamma EXEC
 do_meson_build src/xorg/app/xgc EXEC
@@ -1186,7 +1191,7 @@ do_autotools_build src/xorg/app/xman EXEC
 do_meson_build src/xorg/app/xmessage EXEC
 do_autotools_build src/xorg/app/xmh EXEC
 do_meson_build src/xorg/app/xmodmap EXEC
-SKIP_AUTORECONF=NO do_autotools_build src/xorg/app/xmore EXEC
+do_autotools_build src/xorg/app/xmore EXEC
 do_meson_build src/xorg/app/xpr EXEC
 do_meson_build src/xorg/app/xprop EXEC
 do_meson_build src/xorg/app/xrandr EXEC
@@ -1195,7 +1200,7 @@ do_meson_build src/xorg/app/xrefresh EXEC
 do_meson_build src/xorg/app/xscope EXEC
 do_meson_build src/xorg/app/xset EXEC
 do_meson_build src/xorg/app/xsetroot EXEC
-SKIP_AUTORECONF=NO do_autotools_build src/xorg/app/xsm EXEC
+do_autotools_build src/xorg/app/xsm EXEC
 do_meson_build src/xorg/app/xstdcmap EXEC
 do_meson_build src/xorg/app/xvinfo EXEC
 do_meson_build src/xorg/app/xwd EXEC
