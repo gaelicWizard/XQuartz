@@ -422,6 +422,7 @@ do_lipo() {
     local sets=""
     local archs=""
     local input_files=""
+    local line file last_file arch 
 
     # Thin out our sets to just the archs we want from each set.
     # This is because we can have x86_64 in both i386+x86_64 and arm64+x86_64
@@ -433,34 +434,48 @@ do_lipo() {
 
         sets="${sets} ${set}"
 
-        pushd "${DESTDIR}.lipo.${set}"
-        find . -type f | while read file ; do
-            if /usr/bin/file "${file}" | egrep -q "(Mach-O|ar archive)" ; then
-                for arch in $(lipo -archs "${file}") ; do
-                    if ! has ${arch} ${archs} ; then
-                        lipo -remove ${arch} -output ${file}.lipo_result ${file} || die "lipo failed to remove ${arch} from ${file}"
-                        mv ${file}.lipo_result ${file} || die "failed to move lipo result back"
-                    fi
-                done
-            fi
-        done
+        last_file=
+        pushd "${DESTDIR}.lipo.${set}" || die "Could not change directory to ${DESTDIR}.lipo.${set}."
+        while IFS= read -r line; do
+            [[ $line != ./* ]] && continue
+            # Split on the first ": " into filename and file description
+            file="${line%%:*}"
+            file="${file%% \(for architecture *\)}"
+            # skip duplicate per-arch listings
+            [[ "$file" == "$last_file" ]] && continue
+            last_file="$file"
+
+            for arch in $(lipo -archs "${file}") ; do
+                if ! has ${arch} ${archs} ; then
+                    lipo -remove ${arch} -output ${file}.lipo_result ${file} || die "lipo failed to remove ${arch} from ${file}"
+                    mv ${file}.lipo_result ${file} || die "failed to move lipo result back"
+                fi
+            done
+        done < <(find -P . -type f -perm +700 -exec file {} + | egrep "(Mach-O|ar archive)" )
         popd
     done
 
     # Now lipo everything together
     cp -a "${DESTDIR}.lipo.$(first ${sets})" "${DESTDIR}.lipo.fat"
 
-    pushd "${DESTDIR}.lipo.fat" && {
-    find . -type f | while read file ; do
-        if /usr/bin/file "${file}" | egrep -q "(Mach-O|ar archive)" ; then
-            unset input_files
-            for set in ${sets} ; do
-                input_files="${input_files} ${DESTDIR}.lipo.${set}/${file}"
-            done
-            lipo -create -output "${file}" ${input_files} || die "lipo failed to create ${file}"
-        fi
-    done
-    popd; }
+    pushd "${DESTDIR}.lipo.fat" || die "Could not change directory to ${DESTDIR}.lipo.fat"
+    last_file=
+    while IFS= read -r line; do
+        [[ $line != ./* ]] && continue
+        # Split on the first ": " into filename and file description
+        file="${line%%:*}"
+        file="${file%% \(for architecture *\)}"
+        # skip duplicate per-arch listings
+        [[ "$file" == "$last_file" ]] && continue
+        last_file="$file"
+
+        unset input_files
+        for set in ${sets} ; do
+            input_files="${input_files} ${DESTDIR}.lipo.${set}/${file}"
+        done
+        lipo -create -output "${file}" ${input_files} || die "lipo failed to create ${file}"
+    done < <(find -P . -type f -perm +700 -exec file {} + | egrep "(Mach-O|ar archive)" )
+    popd
 }
 
 do_meson_build() {
@@ -596,9 +611,10 @@ popd; }
 adjust_LC_RPATHs() {
     local dest_fat="$1"
     shift || die "Invalid usage of adjust_LC_RPATHs"
-    local seen_files line file desc last_file otool_out has_rpath seen_libs lib _
+    local line file desc last_file otool_out has_rpath last_lib lib _
     # Since this opens and reads every single file, try to do it with as little overhead as humanly possible.
     # (fork(2) is expensive on macOS)
+    last_file=
     while IFS= read -r line; do
         # drop not-paths (sometimes output overflows a line somewhere and we end up with the end of some string)
       [[ $line != /* ]] && continue
@@ -612,35 +628,31 @@ adjust_LC_RPATHs() {
       [[ "$file" == "$last_file" ]] && continue
       last_file="$file"
 
-      if [[ "${desc}" == *"Mach-O"* ]]; then
-          # Remove LC_RPATHs that the compiler adds for sanitizers (we set our own)
-          if has ${config} ${SANITIZER_CONFIGS} ; then
-              install_name_tool -delete_rpath "${SANITIZER_LIB_DIR_SRC}" "${file}" >/dev/null 2>&1 || true
-          fi
-
-          # Run otool once per file and reuse the output
-          otool_out="$(otool -L "${file}" | sort -u)"
-          has_rpath=false
-          last_lib=
-
-          while read -r lib _ ; do
-              if [[ "$lib" == /opt/X11/lib* && "$lib" != "$file" && "$lib" != "$last_lib" ]]; then
-                  install_name_tool -change "${lib}" "@rpath/${lib##*/}" "${file}"
-                  has_rpath=true
-                  last_lib="$lib"
-              fi
-              sleep 0.2
-          done <<< "$otool_out"
-
-          # Check if it already had @rpath or if we just rewrote a path to @rpath
-          if [[ "$has_rpath" == true || "$otool_out" == *"@rpath"* ]]; then
-              install_name_tool -add_rpath "@loader_path/../lib" "${file}"
-              #install_name_tool -add_rpath "@executable_path/../lib" "${file}"
-              install_name_tool -add_rpath "/opt/X11/lib" "${file}"
-              sleep 0.2
-          fi
+      # Remove LC_RPATHs that the compiler adds for sanitizers (we set our own)
+      if has ${config} ${SANITIZER_CONFIGS} ; then
+          install_name_tool -delete_rpath "${SANITIZER_LIB_DIR_SRC}" "${file}" >/dev/null 2>&1 || true
       fi
-    done < <(find -P "$dest_fat" -type f -perm +x -exec /usr/bin/file {} +)
+
+      # Run otool once per file and reuse the output
+      otool_out="$(otool -L "${file}" | sort -u)"
+      has_rpath=false
+      last_lib=
+
+      while read -r lib _ ; do
+          if [[ "$lib" == /opt/X11/lib* && "$lib" != "$file" && "$lib" != "$last_lib" ]]; then
+              install_name_tool -change "${lib}" "@rpath/${lib##*/}" "${file}"
+              has_rpath=true
+              last_lib="$lib"
+          fi
+      done <<< "$otool_out"
+
+      # Check if it already had @rpath or if we just rewrote a path to @rpath
+      if [[ "$has_rpath" == true || "$otool_out" == *"@rpath"* ]]; then
+          install_name_tool -add_rpath "@loader_path/../lib" "${file}"
+          #install_name_tool -add_rpath "@executable_path/../lib" "${file}"
+          install_name_tool -add_rpath "/opt/X11/lib" "${file}"
+      fi
+    done < <(find -P "$dest_fat" -type f -perm +700 -exec /usr/bin/file {} + | grep 'Mach-O')
 }
 
 do_checks() {
