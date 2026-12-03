@@ -1,4 +1,9 @@
-#import "GVUserDefaults+Observation.h"
+#import "GVUserDefaults+Helpers.h"
+#import <objc/runtime.h>
+
+static void *kGVDefaultsControllerKey = &kGVDefaultsControllerKey;
+
+#pragma mark - Observation Token
 
 @interface GVDefaultsObservationToken ()
 @property (nonatomic, strong) NSUserDefaults *defaults;
@@ -20,13 +25,11 @@
         _block = [block copy];
         _lastKnownValue = [defaults objectForKey:keyPath];
 
-        // 1. KVO: Fires immediately for in-process changes (via GVUserDefaults or NSUserDefaults)
         [_defaults addObserver:self
                     forKeyPath:_keyPath
                        options:NSKeyValueObservingOptionNew
                        context:NULL];
 
-        // 2. Notification: Fires when external processes (Terminal, System Settings, Dock) write to the suite
         [[NSNotificationCenter defaultCenter] addObserver:self
                                                  selector:@selector(handleExternalDefaultsDidChange:)
                                                      name:NSUserDefaultsDidChangeNotification
@@ -39,25 +42,18 @@
     return self;
 }
 
-#pragma mark - In-Process KVO
-
 - (void)observeValueForKeyPath:(NSString *)keyPath
                       ofObject:(id)object
                         change:(NSDictionary<NSKeyValueChangeKey,id> *)change
                        context:(void *)context {
-    if (![keyPath isEqualToString:self.keyPath]) {
-        return;
+    if ([keyPath isEqualToString:self.keyPath]) {
+        [self evaluateChange];
     }
-    [self evaluateChange];
 }
-
-#pragma mark - External Process Notification
 
 - (void)handleExternalDefaultsDidChange:(NSNotification *)notification {
     [self evaluateChange];
 }
-
-#pragma mark - Deduplicated Change Evaluation
 
 - (void)evaluateChange {
     @synchronized (self) {
@@ -68,8 +64,6 @@
         id currentValue = [self.defaults objectForKey:self.keyPath];
         id previousValue = self.lastKnownValue;
 
-        // Deduplicate: prevents double-firing when KVO and NSUserDefaultsDidChangeNotification
-        // both trigger for the same change, and ignores unrelated keys changing in the same domain.
         BOOL bothNil = (currentValue == nil && previousValue == nil);
         BOOL areEqual = bothNil || (currentValue != nil && [currentValue isEqual:previousValue]);
 
@@ -80,7 +74,6 @@
         self.lastKnownValue = currentValue;
         GVDefaultsObservationBlock callback = self.block;
 
-        // Deliver consistently on the main queue for UI safety
         if ([NSThread isMainThread]) {
             callback(currentValue, previousValue);
         } else {
@@ -92,8 +85,6 @@
         }
     }
 }
-
-#pragma mark - Cleanup
 
 - (void)invalidate {
     @synchronized (self) {
@@ -114,7 +105,9 @@
 
 @end
 
-@implementation GVUserDefaults (Observation)
+#pragma mark - GVUserDefaults (Helpers)
+
+@implementation GVUserDefaults (Helpers)
 
 - (NSUserDefaults *)gv_resolvedUserDefaults {
     if ([self respondsToSelector:@selector(userDefaults)]) {
@@ -143,20 +136,53 @@
     return key;
 }
 
-- (GVDefaultsObservationToken *)observeKey:(NSString *)key
-                                     block:(GVDefaultsObservationBlock)block {
-    return [self observeKey:key deliverInitial:NO block:block];
+- (NSUserDefaultsController *)defaultsController {
+    @synchronized (self) {
+        NSUserDefaultsController *controller = objc_getAssociatedObject(self, kGVDefaultsControllerKey);
+        if (!controller) {
+            NSUserDefaults *ud = [self gv_resolvedUserDefaults];
+            if (ud == [NSUserDefaults standardUserDefaults]) {
+                controller = [NSUserDefaultsController sharedUserDefaultsController];
+            } else {
+                controller = [[NSUserDefaultsController alloc] initWithDefaults:ud initialValues:nil];
+            }
+            objc_setAssociatedObject(self, kGVDefaultsControllerKey, controller, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        return controller;
+    }
 }
 
-- (GVDefaultsObservationToken *)observeKey:(NSString *)key
+- (GVDefaultsObservationToken *)observeKey:(NSString *)propertyKey
+                                     block:(GVDefaultsObservationBlock)block {
+    return [self observeKey:propertyKey deliverInitial:NO block:block];
+}
+
+- (GVDefaultsObservationToken *)observeKey:(NSString *)propertyKey
                            deliverInitial:(BOOL)deliverInitial
                                      block:(GVDefaultsObservationBlock)block {
     NSUserDefaults *defaults = [self gv_resolvedUserDefaults];
-    NSString *resolvedKey = [self gv_resolvedKeyForPropertyKey:key];
+    NSString *resolvedKey = [self gv_resolvedKeyForPropertyKey:propertyKey];
     return [[GVDefaultsObservationToken alloc] initWithDefaults:defaults
                                                         keyPath:resolvedKey
                                                  deliverInitial:deliverInitial
                                                           block:block];
+}
+
+- (void)bindControl:(NSControl *)control
+      toPropertyKey:(NSString *)propertyKey {
+    [self bindControl:control toPropertyKey:propertyKey options:nil];
+}
+
+- (void)bindControl:(NSControl *)control
+      toPropertyKey:(NSString *)propertyKey
+            options:(nullable NSDictionary<NSBindingOption, id> *)options {
+    NSString *resolvedKey = [self gv_resolvedKeyForPropertyKey:propertyKey];
+    NSString *keyPath = [NSString stringWithFormat:@"values.%@", resolvedKey];
+
+    [control bind:NSValueBinding
+         toObject:self.defaultsController
+      withKeyPath:keyPath
+          options:options];
 }
 
 @end
