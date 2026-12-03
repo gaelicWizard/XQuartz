@@ -129,6 +129,20 @@
                             : [NSUserDefaults standardUserDefaults];
 }
 
+- (NSString *)gv_resolvedKeyForPropertyKey:(NSString *)key {
+    SEL transformSel = NSSelectorFromString(@"transformKey:");
+    if ([self respondsToSelector:transformSel]) {
+        #pragma clang diagnostic push
+        #pragma clang diagnostic ignored "-Warc-performSelector-leaks"
+        NSString *transformed = [self performSelector:transformSel withObject:key];
+        #pragma clang diagnostic pop
+        if (transformed.length > 0) {
+            return transformed;
+        }
+    }
+    return key;
+}
+
 - (GVDefaultsObservationToken *)observeKey:(NSString *)key
                                      block:(GVDefaultsObservationBlock)block {
     return [self observeKey:key deliverInitial:NO block:block];
@@ -138,8 +152,9 @@
                            deliverInitial:(BOOL)deliverInitial
                                      block:(GVDefaultsObservationBlock)block {
     NSUserDefaults *defaults = [self gv_resolvedUserDefaults];
+    NSString *resolvedKey = [self gv_resolvedKeyForPropertyKey:key];
     return [[GVDefaultsObservationToken alloc] initWithDefaults:defaults
-                                                        keyPath:key
+                                                        keyPath:resolvedKey
                                                  deliverInitial:deliverInitial
                                                           block:block];
 }
