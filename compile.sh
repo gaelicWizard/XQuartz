@@ -765,8 +765,22 @@ do_strip_sign_dsyms() {
     ditto "${DESTDIR}" "${PKG_ROOT}"
     mkdir -p "${SYM_ROOT}"
 
-    find "${PKG_ROOT}/opt/X11" -type f | while read file ; do
-        if /usr/bin/file "${file}" | grep -q "Mach-O" && /usr/bin/file "${file}" | grep -q -v "ar archive" ; then
+    local line file desc last_file otool_out has_rpath last_lib lib _
+    # Since this opens and reads every single file, try to do it with as little overhead as humanly possible.
+    # (fork(2) is expensive on macOS)
+    last_file=
+    while IFS= read -r line; do
+        # drop not-paths (sometimes output overflows a line somewhere and we end up with the end of some string)
+        [[ $line != /* ]] && continue
+        # Split on the first ": " into filename and file description
+        file="${line%%:*}"
+        file="${file%% \(for architecture *\)}"
+        desc="${line#*:[[:space:]]}"
+        desc="${desc#${desc%%[\![:space:]]*}}"
+
+        # skip duplicate per-arch listings
+        [[ "$file" == "$last_file" ]] && continue
+        last_file="$file"
             dsymutil --out="${SYM_ROOT}"/$(basename "${file}").dSYM "${file}"
             cp "${file}" "${SYM_ROOT}"
 
@@ -784,9 +798,7 @@ do_strip_sign_dsyms() {
                 CODESIGN_ENTITLEMENTS_OPTS="--preserve-metadata=entitlements,requirements,flags"
                 ;;
             esac
-
-        fi
-    done
+    done < <(find -P "${PKG_ROOT}/opt/X11" -type f -perm +700 -exec /usr/bin/file {} + | grep 'Mach-O' | grep -v 'ar archive')
 
 return
 
