@@ -652,7 +652,7 @@ adjust_LC_RPATHs() {
           #install_name_tool -add_rpath "@executable_path/../lib" "${file}"
           install_name_tool -add_rpath "/opt/X11/lib" "${file}"
       fi
-    done < <(find -P "$dest_fat" -type f -perm +700 -exec /usr/bin/file {} + | grep 'Mach-O')
+    done < <(find -P "$dest_fat" -type f -perm +700 -exec /usr/bin/file {} + | grep 'Mach-O' | grep -v 'for architecture')
 }
 
 do_checks() {
@@ -706,7 +706,7 @@ do_checks() {
                 die "=== ${file} has a weak link ==="
             fi
         fi
-    done < <(find -P "${DESTDIR}" -type f -exec /usr/bin/file {} +)
+    done < <(find -P "${DESTDIR}" -type f -exec /usr/bin/file {} + | grep 'Mach-O' | grep -v 'for architecture')
 }
 
 do_removals() {
@@ -798,7 +798,7 @@ do_strip_sign_dsyms() {
                 CODESIGN_ENTITLEMENTS_OPTS="--preserve-metadata=entitlements,requirements,flags"
                 ;;
             esac
-    done < <(find -P "${PKG_ROOT}/opt/X11" -type f -perm +700 -exec /usr/bin/file {} + | grep 'Mach-O' | grep -v 'ar archive')
+    done < <(find -P "${PKG_ROOT}/opt/X11" -type f -perm +700 -exec /usr/bin/file {} + | grep 'Mach-O' | grep -v 'for architecture' | grep -v 'ar archive')
 
 return
 
