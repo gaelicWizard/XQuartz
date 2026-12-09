@@ -183,7 +183,10 @@ export PKG_CONFIG_PATH="${DESTDIR}${PREFIX}/share/pkgconfig:${DESTDIR}${PREFIX}/
 export PKG_CONFIG_SYSROOT_DIR="${DESTDIR}"
 export FONTPATH="${PREFIX}/share/fonts/misc/,${PREFIX}/share/fonts/TTF/,${PREFIX}/share/fonts/OTF,${PREFIX}/share/fonts/Type1/,${PREFIX}/share/fonts/75dpi/:unscaled,${PREFIX}/share/fonts/100dpi/:unscaled,${PREFIX}/share/fonts/75dpi/,${PREFIX}/share/fonts/100dpi/,/Library/Fonts,${PREFIX}/share/system_fonts"
 export ACLOCAL="aclocal -I ${DESTDIR}${PREFIX}/share/aclocal -I ${BUILD_TOOLS_PREFIX_STD}/share/aclocal -I ${BUILD_TOOLS_PREFIX_STD}/share/gettext/m4"
-export XORG_SGML_PATH="${XORG_SGML_PATH:-${DESTDIR}${PREFIX}/share/sgml/X11}"
+export XORG_SGML_PATH="${XORG_SGML_PATH:-${DESTDIR}${PREFIX}/share/sgml}"
+export STYLESHEET_SRCDIR="${XORG_SGML_PATH}/X11"
+export XSL_STYLESHEET="${STYLESHEET_SRCDIR}/xorg.xsl"
+
 
 
 die() {
@@ -347,7 +350,10 @@ do_autotools_build() {
     do_patches "${patches_dir}"
 
     # make sure the project dir doesn't have any remnants of a ./configure or the build.$set subfolder won't configure
-    make distclean || true
+    ${MAKE} distclean || true
+
+	[[ -f 'docbook.am' ]] && \
+        local MAKE_OPTS="${MAKE_OPTS} XORG_SGML_PATH='${XORG_SGML_PATH}' STYLESHEET_SRCDIR='${STYLESHEET_SRCDIR}' XSL_STYLESHEET='${XSL_STYLESHEET}'"
 
     case ${PROJECT} in
     xterm)
