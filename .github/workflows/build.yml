@@ -2,9 +2,9 @@ name: Build XQuartz
 
 on:
   push:
-    branches: [ main-apple, main, mine, ci ]
+    branches: [ main, mine, ci ]
   pull_request:
-    branches: [ main-apple, main, mine, ci ]
+    branches: [ main, mine, ci ]
   workflow_dispatch:
 
 jobs:
@@ -13,7 +13,7 @@ jobs:
     # behind brand-new macOS releases (macos-latest is now macOS 26, which has
     # no prebuilt packages yet), so every port compiles from source and the
     # job runs for hours instead of minutes.
-    runs-on: macos-15
+    runs-on: macos-26
     
     steps:
     - uses: actions/checkout@v4
