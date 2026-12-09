@@ -190,6 +190,7 @@ export XSL_STYLESHEET="${STYLESHEET_SRCDIR}/xorg.xsl"
 
 
 die() {
+    rm -f "${build_dir}.done" || true
     echo "${@}" >&2
     exit 1
 }
@@ -337,6 +338,10 @@ do_autotools_build() {
 
     local patches_dir="${project_dir}.patches"
 
+    local build_dir="${project_dir}/build"
+    [[ "${INCREMENTAL}" == "YES" && "${build_dir}.fat" -ot "${build_dir}.fat.done" ]] && return 0
+    [[ "${INCREMENTAL}" == "YES" && "${build_dir}.noarm.done" -ot "${build_dir}.fat.done" && "${build_dir}.no32.done" -ot "${build_dir}.fat.done" ]] && return 0
+
     pushd "${project_dir}" || die "Could not change directory to ${project_dir}"
 
     local PATH="${DESTDIR}${PREFIX}/bin:${BUILD_TOOLS_PREFIX_STD}/bin:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -385,6 +390,8 @@ do_autotools_build() {
         do_lipo noarm i386 no32 "$(remove i386 ${archs})"
     fi
 
+    [[ "${INCREMENTAL}" == "YES" && ! -d "${DESTDIR}.lipo.fat" ]] && popd && return 0
+
     case ${PROJECT} in
     libXaw8|libXp|libXevie|libXfontcache|libxkbui|libXTrap|libXxf86misc)
         # These projects exist for bincompat reasons only.  Only ship libraries
@@ -400,6 +407,8 @@ do_autotools_build() {
     ditto "${DESTDIR}.lipo.fat" "${DESTDIR}"
     #sudo ditto "${DESTDIR}.lipo.fat" /
 
+    touch "${build_dir}.fat.done"
+
     # Cleanup the universal hack directories
     rm -rf "${DESTDIR}".lipo.*
 popd; }
@@ -412,19 +421,24 @@ do_autotools_build_sub() {
     local config=${1}
     shift
     local archs=${@}
+    
+    local build_dir="${project_dir}/build.${set}"
 
     setup_environment ${config} ${archs} || die "Failed to setup environment"
 
-    mkdir -p "${project_dir}/build.${set}" && pushd "${project_dir}/build.${set}" || die "Failed to cd to build directory"
+    mkdir -p "${build_dir}" && pushd "${build_dir}" || die "Failed to cd to build directory"
+	[[ "${INCREMENTAL}" == "YES" && "${build_dir}" -ot "${build_dir}.done" ]] || {
 
     ${SCAN_BUILD} ../configure --prefix=${PREFIX} --disable-static --enable-docs --enable-devel-docs --enable-builddocs --with-doxygen --with-xmlto --with-fop $(eval echo $(cat "${confopt_file}")) --with-keysymdefdir="${DESTDIR}${PREFIX}/include/X11" || die "Could not configure in $(pwd)"
 
     [[ "${SKIP_CLEAN}" == "YES" ]] || ${MAKE} clean || die "Unable to make clean in $(pwd)"
 
     ${SCAN_BUILD} ${MAKE} ${MAKE_OPTS} || die "Could not make in $(pwd)"
+    }
 
     ${MAKE} install DESTDIR=${DESTDIR}.lipo.${set} || die "Could not make install in $(pwd)"
 
+    touch "${build_dir}.done"
     # Prune the .la files that we don't want
     rm -f ${DESTDIR}.lipo.${set}${PREFIX}/lib/*.la
     popd
@@ -449,7 +463,7 @@ do_lipo() {
         sets="${sets} ${set}"
 
         last_file=
-        pushd "${DESTDIR}.lipo.${set}" || die "Could not change directory to ${DESTDIR}.lipo.${set}."
+		pushd "${DESTDIR}.lipo.${set}" || die "Could not change directory to ${DESTDIR}.lipo.${set}."
         while IFS= read -r line; do
             [[ $line != ./* ]] && continue
             # Split on the first ": " into filename and file description
@@ -502,6 +516,10 @@ do_meson_build() {
     local patches_dir="${project_dir}.patches"
     local meson_cross_dir="${BASE_DIR}/meson_support/meson/cross"
 
+    local build_dir="${project_dir}/build"
+    [[ "${INCREMENTAL}" == "YES" && "${build_dir}.fat" -ot "${build_dir}.fat.done" ]] && return 0
+    [[ "${INCREMENTAL}" == "YES" && "${build_dir}.noarm.done" -ot "${build_dir}.fat.done" && "${build_dir}.no32.done" -ot "${build_dir}.fat.done" ]] && return 0
+
     pushd "${project_dir}" || die "Could not change directory to ${project_dir}"
 
     local PATH="${DESTDIR}${PREFIX}/bin:${BUILD_TOOLS_PREFIX_STD}/bin:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -519,17 +537,25 @@ do_meson_build() {
     # See https://mesonbuild.com/Cross-compilation.html
     # https://github.com/mesonbuild/meson/issues/8206
     for arch in ${archs} ; do
+        local build_dir="build.${arch}"
         setup_environment ${config} ${arch} || die "Failed to setup environment"
+		[[ "${INCREMENTAL}" == "YES" && "${build_dir}" -ot "${build_dir}.done" ]] || {
+
         [[ "${SKIP_CLEAN}" == "YES" ]] || rm -rf "build.${arch}"
-        meson build.${arch} -Dprefix=${PREFIX} -Dbuild.pkg_config_path="${PKG_CONFIG_PATH}" $(eval echo $(cat "$(find_confopt_file "${project_dir}" ${arch})")) --cross-file ${meson_cross_dir}/${arch}-darwin-xquartz || die "Could not configure in $(pwd)"
-        ninja --verbose -C build.${arch} || die "Failed to compile in $(pwd)"
-        DESTDIR="${DESTDIR}.lipo.${arch}" ninja --verbose -C build.${arch} install || die "Failed to install in $(pwd)"
+        meson "${build_dir}" -Dprefix=${PREFIX} -Dbuild.pkg_config_path="${PKG_CONFIG_PATH}" $(eval echo $(cat "$(find_confopt_file "${project_dir}" ${arch})")) --cross-file ${meson_cross_dir}/${arch}-darwin-xquartz || die "Could not configure in $(pwd)"
+        ninja --verbose -C "${build_dir}" || die "Failed to compile in $(pwd)"
+        }
+        
+        DESTDIR="${DESTDIR}.lipo.${arch}" ninja --verbose -C "${build_dir}" install || die "Failed to install in $(pwd)"
+
+        touch "${build_dir}.done"
 
         # Prune the .la files that we don't want
         rm -f "${DESTDIR}.lipo.${arch}${PREFIX}/lib"/*.la
     done
 
     if [ "$(last ${archs})" == "$(first ${archs})" ] ; then
+        local arch="$(first ${archs})"
         cp -a "${DESTDIR}.lipo.$(first ${archs})" "${DESTDIR}.lipo.fat"
     else
         local lipo_args=""
@@ -543,6 +569,8 @@ do_meson_build() {
 
     ditto "${DESTDIR}.lipo.fat" "${DESTDIR}"
     #sudo ditto "${DESTDIR}.lipo.fat" /
+
+    touch "${project_dir}/build.fat.done"
 
     # Cleanup the universal hack directories
     rm -rf "${DESTDIR}".lipo.*
@@ -559,6 +587,10 @@ do_cmake_build() {
 
     local patches_dir="${project_dir}.patches"
 
+    local build_dir="${project_dir}/build"
+    [[ "${INCREMENTAL}" == "YES" && "${build_dir}.fat" -ot "${build_dir}.fat.done" ]] && return 0
+    [[ "${INCREMENTAL}" == "YES" && "${build_dir}.noarm.done" -ot "${build_dir}.fat.done" && "${build_dir}.no32.done" -ot "${build_dir}.fat.done" ]] && return 0
+
     pushd "${project_dir}" || die "Could not change directory to ${project_dir}"
 
     local PATH="${DESTDIR}${PREFIX}/bin:${BUILD_TOOLS_PREFIX_CMAKE}/bin:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -572,10 +604,13 @@ do_cmake_build() {
     rm -rf "${DESTDIR}".lipo.*
 
     for arch in ${archs} ; do
+        local build_dir="${project_dir}/build.${arch}"
         setup_environment ${config} ${arch} || die "Failed to setup environment"
+		[[ "${INCREMENTAL}" == "YES" && "${build_dir}" -ot "${build_dir}.done" ]] || {
+
         [[ "${SKIP_CLEAN}" == "YES" ]] || rm -rf "build.${arch}"
-        mkdir -p "${project_dir}/build.${arch}" || die "Failed to create build directory: ${project_dir}/build.${arch}"
-        cd "${project_dir}/build.${arch}" || die "Could not change directory to ${project_dir}/build.${arch}"
+        mkdir -p "${build_dir}" || die "Failed to create build directory: ${build_dir}"
+        pushd "${build_dir}" || die "Could not change directory to ${build_dir}"
 
         if [ "${arch}" == "i386" ] ; then
             sdkdir=${SDKROOT_i386}
@@ -597,26 +632,32 @@ do_cmake_build() {
               $(eval echo $(cat "$(find_confopt_file "${project_dir}" ${arch})")) "../${source_subdir}" || die "Could not configure in $(pwd)"
 
         ${SCAN_BUILD} ${MAKE} ${MAKE_OPTS} VERBOSE=1 || die "Could not make in $(pwd)"
+        }
+        
         ${MAKE} install DESTDIR=${DESTDIR}.lipo.${arch} VERBOSE=1 || die "Could not make install in $(pwd)"
 
+        popd
+        touch "${build_dir}.done"
         # Prune the .la files that we don't want
         rm -f "${DESTDIR}.lipo.${arch}${PREFIX}/lib"/*.la
     done
 
     if [ "$(last ${archs})" == "$(first ${archs})" ] ; then
-        cp -a "${DESTDIR}.lipo.$(first ${archs})" "${DESTDIR}.lipo.fat"
+        cp -a "${DESTDIR}.lipo.$(first ${archs})" "${DESTDIR}.lipo.fat" || die "Could not lipo."
     else
         local lipo_args=""
         for arch in ${archs} ; do
             lipo_args="${lipo_args} ${arch} ${arch}"
         done
-        do_lipo ${lipo_args}
+        do_lipo ${lipo_args} || die "Could not lipo."
     fi
 
     adjust_LC_RPATHs "${DESTDIR}.lipo.fat"
 
     ditto "${DESTDIR}.lipo.fat" "${DESTDIR}"
     #sudo ditto "${DESTDIR}.lipo.fat" /
+
+    touch "${project_dir}/build.fat.done"
 
     # Cleanup the universal hack directories
     rm -rf "${DESTDIR}".lipo.*
@@ -625,6 +666,9 @@ popd; }
 adjust_LC_RPATHs() {
     local dest_fat="$1"
     shift || die "Invalid usage of adjust_LC_RPATHs"
+    
+    [[ -d "$dest_fat" ]] || return 0
+    
     local line file desc last_file otool_out has_rpath last_lib lib _
     # Since this opens and reads every single file, try to do it with as little overhead as humanly possible.
     # (fork(2) is expensive on macOS)
@@ -1030,12 +1074,6 @@ popd; }
 #sudo rm -rf /Applications/Utilities/XQuartz.app/Contents/Frameworks/Sparkle.framework
 #sudo ditto ${DESTDIR}.Sparkle /
 
-
-if [[ "${ONLY_XQUARTZ:-no}" != "true" ]]; then
-
-
-
-
 # Bincompat versions of libpng
 do_autotools_build src/libpng/libpng12 LIB_BINCOMPAT_2_7
 do_autotools_build src/libpng/libpng14 LIB_BINCOMPAT_2_7
@@ -1182,9 +1220,9 @@ do_meson_build src/xorg/app/xfsinfo EXEC
 do_meson_build src/xorg/app/xgamma EXEC
 do_meson_build src/xorg/app/xgc EXEC
 do_meson_build src/xorg/app/xhost EXEC
-fi
+
 do_meson_build src/xorg/app/xinit EXEC
-if [[ "${ONLY_XQUARTZ:-no}" != "true" ]]; then
+
 do_meson_build src/xorg/app/xinput EXEC
 do_meson_build src/xorg/app/xkbcomp EXEC
 do_meson_build src/xorg/app/xkbevd EXEC
@@ -1258,9 +1296,7 @@ do_autotools_build src/xorg/font/sony-misc LIB
 do_autotools_build src/xorg/font/sun-misc LIB
 do_autotools_build src/xorg/font/winitzki-cyrillic LIB
 do_autotools_build src/xorg/font/xfree86-type1 LIB
-fi
 do_meson_build src/wayland EXEC
-if [[ "${ONLY_XQUARTZ:-no}" != "true" ]]; then
 
 do_meson_build src/mesa/mesa LIB
 do_meson_build src/mesa/glu LIB
@@ -1288,25 +1324,14 @@ popd; }
 do_meson_build src/cairo LIB
 
 do_meson_build src/xkeyboard-config LIB
-fi
+
 do_meson_build src/wayland-protocols EXEC
 do_meson_build src/xorg/xwayland EXEC
-if [[ "${ONLY_XQUARTZ:-no}" != "true" ]]; then
 
 do_meson_build src/xorg/xserver EXEC
 do_autotools_build src/xorg/driver/xf86-input-void EXEC
 do_autotools_build src/xorg/driver/xf86-video-dummy EXEC
 do_autotools_build src/xorg/driver/xf86-video-nested EXEC
-
-
-
-
-
-fi # INCREMENTAL
-
-
-
-
 
 do_meson_build src/xquartz/xserver EXEC
 install -m 0755 -d "${DESTDIR}${APPLICATION_PATH}/Xquartz.app/Contents/lib"
