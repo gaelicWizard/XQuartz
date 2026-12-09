@@ -542,8 +542,8 @@ do_meson_build() {
         setup_environment ${config} ${arch} || die "Failed to setup environment"
 		[[ "${INCREMENTAL}" == "YES" && "${build_dir}" -ot "${build_dir}.done" ]] || {
 
-        [[ "${SKIP_CLEAN}" == "YES" ]] || meson compile --clean -C "${build_dir}"
         meson setup "${build_dir}" -Dprefix=${PREFIX} -Dbuild.pkg_config_path="${PKG_CONFIG_PATH}" $(eval echo $(cat "$(find_confopt_file "${project_dir}" ${arch})")) --cross-file ${meson_cross_dir}/${arch}-darwin-xquartz || die "Could not configure in $(pwd)"
+        [[ "${SKIP_CLEAN}" == "YES" ]] || meson compile --clean -C "${build_dir}"
         meson compile --verbose -C "${build_dir}" || die "Failed to compile in $(pwd)"
         }
         
@@ -609,9 +609,10 @@ do_cmake_build() {
         setup_environment ${config} ${arch} || die "Failed to setup environment"
 		[[ "${INCREMENTAL}" == "YES" && "${build_dir}" -ot "${build_dir}.done" ]] || {
 
-        [[ "${SKIP_CLEAN}" == "YES" ]] || rm -rf "build.${arch}"
         mkdir -p "${build_dir}" || die "Failed to create build directory: ${build_dir}"
         pushd "${build_dir}" || die "Could not change directory to ${build_dir}"
+
+        [[ "${SKIP_CLEAN}" == "YES" ]] || cmake --build "${build_dir}" --target clean
 
         if [ "${arch}" == "i386" ] ; then
             sdkdir=${SDKROOT_i386}
