@@ -72,6 +72,7 @@ APPLICATION_VERSION=2.8.80
 APPLICATION_VERSION_STRING=2.8.8_beta1
 
 XCODE_i386=/Applications/OlderXcodes/Xcode-14.2.0.app
+TOOLCHAIN_i386=/opt/Toolchain-14.2.0
 SDKROOT_i386=/Library/Developer/CommandLineTools/SDKs/MacOSX10.13.sdk
 
 SDKROOT_XQUARTZ_OVERLAY=/Library/Developer/CommandLineTools/SDKs/XQuartzUpdates.sdk
@@ -139,10 +140,10 @@ ARCHS_LIB="${ARCHS_EXEC}"
 ARCHS_LIB_BINCOMPAT_2_7="x86_64"
 ARCHS_LLVM="${ARCHS_EXEC}"
 
-if [ -d "${SDKROOT_i386}" -a -d "${XCODE_i386}" ] ; then
+if [ -d "${SDKROOT_i386}" -a -d "${TOOLCHAIN_i386}" ] ; then
     ARCHS_LIB="${ARCHS_LIB} i386"
     ARCHS_LIB_BINCOMPAT_2_7="${ARCHS_LIB_BINCOMPAT_2_7} i386"
-    STRIP="${XCODE_i386}/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip"
+    STRIP="${TOOLCHAIN_i386}/bin/strip"
 else
     STRIP="/usr/bin/strip"
     echo "This build will not be distributable due to lack of i386 support."
@@ -281,9 +282,9 @@ setup_environment() {
     export OBJCXXFLAGS="${CFLAGS}"
 
     if has i386 ${archs} ; then
-        export CC="${XCODE_i386}/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang"
-        export CXX="${XCODE_i386}/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++"
-        export OBJC="${XCODE_i386}/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang"
+        export CC="${TOOLCHAIN_i386}/bin/clang"
+        export CXX="${TOOLCHAIN_i386}/bin/clang++"
+        export OBJC="${TOOLCHAIN_i386}/bin/clang"
     else
         export CC="/usr/bin/clang"
         export CXX="/usr/bin/clang++"
