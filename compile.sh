@@ -1095,8 +1095,8 @@ do_autotools_build src/xorg/lib/libSM LIB
 # Bincompat
 do_autotools_build src/xorg/lib/libXt-flatnamespace LIB_BINCOMPAT_2_7
 do_autotools_build src/xorg/lib/libXt7-stub LIB_BINCOMPAT_2_7
-install -o root -g wheel -m 0755 -d ${DESTDIR}${PREFIX}/lib/flat_namespace
-mv ${DESTDIR}${PREFIX}/lib/libXt.6.dylib ${DESTDIR}${PREFIX}/lib/flat_namespace
+install -m 0755 -d ${DESTDIR}${PREFIX}/lib/flat_namespace
+ln -f ${DESTDIR}${PREFIX}/lib/libXt.6.dylib ${DESTDIR}${PREFIX}/lib/flat_namespace
 #sudo install -o root -g wheel -m 0755 -d ${PREFIX}/lib/flat_namespace
 #sudo mv ${PREFIX}/lib/libXt.6.dylib ${PREFIX}/lib/flat_namespace
 
