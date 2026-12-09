@@ -26,10 +26,11 @@ typedef void (^GVDefaultsObservationBlock)(id _Nullable newValue, id _Nullable o
                            deliverInitial:(BOOL)deliverInitial
                                      block:(GVDefaultsObservationBlock)block;
 
-#pragma mark - AppKit Cocoa Bindings
+#pragma mark - AppKit Cocoa Bindings (Auto-Unbinding)
 
 /// Binds an AppKit control's NSValueBinding (e.g., NSButton checkbox, NSTextField, NSSlider)
-/// to a property name on this GVUserDefaults instance, automatically respecting transformKey:.
+/// to a property name on this GVUserDefaults instance, automatically respecting transformKey:
+/// and automatically unbinding when the control is deallocated.
 - (void)bindControl:(NSControl *)control
       toPropertyKey:(NSString *)propertyKey
             options:(nullable NSDictionary<NSBindingOption, id> *)options;
