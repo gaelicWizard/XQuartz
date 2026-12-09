@@ -352,7 +352,7 @@ do_autotools_build() {
     # make sure the project dir doesn't have any remnants of a ./configure or the build.$set subfolder won't configure
     ${MAKE} distclean || true
 
-	[[ -f 'docbook.am' ]] && \
+    [[ -f 'docbook.am' || -f 'devbook.am' ]] && \
         local MAKE_OPTS="${MAKE_OPTS} XORG_SGML_PATH='${XORG_SGML_PATH}' STYLESHEET_SRCDIR='${STYLESHEET_SRCDIR}' XSL_STYLESHEET='${XSL_STYLESHEET}'"
 
     case ${PROJECT} in
@@ -417,7 +417,7 @@ do_autotools_build_sub() {
 
     mkdir -p "${project_dir}/build.${set}" && pushd "${project_dir}/build.${set}" || die "Failed to cd to build directory"
 
-    ${SCAN_BUILD} ../configure --prefix=${PREFIX} --disable-static --enable-docs --enable-devel-docs --enable-builddocs --with-doxygen --with-xmlto --with-fop $(eval echo $(cat "${confopt_file}")) || die "Could not configure in $(pwd)"
+    ${SCAN_BUILD} ../configure --prefix=${PREFIX} --disable-static --enable-docs --enable-devel-docs --enable-builddocs --with-doxygen --with-xmlto --with-fop $(eval echo $(cat "${confopt_file}")) --with-keysymdefdir="${DESTDIR}${PREFIX}/include/X11" || die "Could not configure in $(pwd)"
 
     [[ "${SKIP_CLEAN}" == "YES" ]] || ${MAKE} clean || die "Unable to make clean in $(pwd)"
 
