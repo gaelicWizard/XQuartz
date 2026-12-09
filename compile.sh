@@ -1249,8 +1249,9 @@ do_autotools_build src/xorg/font/sony-misc LIB
 do_autotools_build src/xorg/font/sun-misc LIB
 do_autotools_build src/xorg/font/winitzki-cyrillic LIB
 do_autotools_build src/xorg/font/xfree86-type1 LIB
-
+fi
 do_meson_build src/wayland EXEC
+if [[ "${ONLY_XQUARTZ:-no}" != "true" ]]; then
 
 do_meson_build src/mesa/mesa LIB
 do_meson_build src/mesa/glu LIB
@@ -1278,9 +1279,10 @@ popd; }
 do_meson_build src/cairo LIB
 
 do_meson_build src/xkeyboard-config LIB
-
+fi
 do_meson_build src/wayland-protocols EXEC
 do_meson_build src/xorg/xwayland EXEC
+if [[ "${ONLY_XQUARTZ:-no}" != "true" ]]; then
 
 do_meson_build src/xorg/xserver EXEC
 do_autotools_build src/xorg/driver/xf86-input-void EXEC
