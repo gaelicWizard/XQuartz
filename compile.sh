@@ -1080,8 +1080,8 @@ popd; }
 do_autotools_build src/libpng/libpng12 LIB_BINCOMPAT_2_7
 do_autotools_build src/libpng/libpng14 LIB_BINCOMPAT_2_7
 do_autotools_build src/libpng/libpng15 LIB_BINCOMPAT_2_7
-rm -f ${DESTDIR}${PREFIX}/bin/libpng*-config
-rm -f ${DESTDIR}${PREFIX}/lib/libpng1?.dylib
+rm -f ${DESTDIR}${PREFIX}/bin/libpng{12,14,15}*-config
+rm -f ${DESTDIR}${PREFIX}/lib/libpng{12,14,15}.dylib
 rm -f ${DESTDIR}${PREFIX}/lib/libpng12.0.*.dylib
 rm -f ${DESTDIR}${PREFIX}/lib/libpng.3.*.0.dylib
 
