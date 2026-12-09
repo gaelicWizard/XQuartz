@@ -1,1 +1,2 @@
 -Dtests=false
+--native-file=${meson_cross_dir}/../native-darwin-xquartz

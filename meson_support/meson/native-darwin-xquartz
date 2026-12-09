@@ -1,0 +1,3 @@
+[binaries]
+wayland-scanner = 'wayland-scanner'
+prog_scanner = 'wayland-scanner'
