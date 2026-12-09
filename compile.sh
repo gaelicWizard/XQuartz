@@ -542,9 +542,9 @@ do_meson_build() {
         setup_environment ${config} ${arch} || die "Failed to setup environment"
 		[[ "${INCREMENTAL}" == "YES" && "${build_dir}" -ot "${build_dir}.done" ]] || {
 
-        [[ "${SKIP_CLEAN}" == "YES" ]] || rm -rf "build.${arch}"
-        meson "${build_dir}" -Dprefix=${PREFIX} -Dbuild.pkg_config_path="${PKG_CONFIG_PATH}" $(eval echo $(cat "$(find_confopt_file "${project_dir}" ${arch})")) --cross-file ${meson_cross_dir}/${arch}-darwin-xquartz || die "Could not configure in $(pwd)"
-        ninja --verbose -C "${build_dir}" || die "Failed to compile in $(pwd)"
+        [[ "${SKIP_CLEAN}" == "YES" ]] || meson compile --clean -C "${build_dir}"
+        meson setup "${build_dir}" -Dprefix=${PREFIX} -Dbuild.pkg_config_path="${PKG_CONFIG_PATH}" $(eval echo $(cat "$(find_confopt_file "${project_dir}" ${arch})")) --cross-file ${meson_cross_dir}/${arch}-darwin-xquartz || die "Could not configure in $(pwd)"
+        meson compile --verbose -C "${build_dir}" || die "Failed to compile in $(pwd)"
         }
         
         DESTDIR="${DESTDIR}.lipo.${arch}" ninja --verbose -C "${build_dir}" install || die "Failed to install in $(pwd)"
