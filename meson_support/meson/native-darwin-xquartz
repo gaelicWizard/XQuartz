@@ -1,3 +1,6 @@
+[properties]
+sys_root = '@DIRNAME@/../../products/Xquartz.dest'
+
 [binaries]
 wayland-scanner = 'wayland-scanner'
 prog_scanner = 'wayland-scanner'
