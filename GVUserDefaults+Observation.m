@@ -2,6 +2,7 @@
 #import <objc/runtime.h>
 
 static void *kGVDefaultsControllerKey = &kGVDefaultsControllerKey;
+static void *kGVBindingCleanupKey = &kGVBindingCleanupKey;
 
 #pragma mark - Observation Token
 
@@ -105,6 +106,29 @@ static void *kGVDefaultsControllerKey = &kGVDefaultsControllerKey;
 
 @end
 
+#pragma mark - Automatic Binding Cleanup Helper
+
+@interface GVBindingCleanupHelper : NSObject
+@property (nonatomic, unsafe_unretained) NSControl *control;
+@property (nonatomic, copy) NSBindingName binding;
+@end
+
+@implementation GVBindingCleanupHelper
+
+- (instancetype)initWithControl:(NSControl *)control binding:(NSBindingName)binding {
+    if ((self = [super init])) {
+        _control = control;
+        _binding = [binding copy];
+    }
+    return self;
+}
+
+- (void)dealloc {
+    [_control unbind:_binding];
+}
+
+@end
+
 #pragma mark - GVUserDefaults (Helpers)
 
 @implementation GVUserDefaults (Helpers)
@@ -152,6 +176,8 @@ static void *kGVDefaultsControllerKey = &kGVDefaultsControllerKey;
     }
 }
 
+#pragma mark - Observation
+
 - (GVDefaultsObservationToken *)observeKey:(NSString *)propertyKey
                                      block:(GVDefaultsObservationBlock)block {
     return [self observeKey:propertyKey deliverInitial:NO block:block];
@@ -168,6 +194,8 @@ static void *kGVDefaultsControllerKey = &kGVDefaultsControllerKey;
                                                           block:block];
 }
 
+#pragma mark - Bindings
+
 - (void)bindControl:(NSControl *)control
       toPropertyKey:(NSString *)propertyKey {
     [self bindControl:control toPropertyKey:propertyKey options:nil];
@@ -179,10 +207,23 @@ static void *kGVDefaultsControllerKey = &kGVDefaultsControllerKey;
     NSString *resolvedKey = [self gv_resolvedKeyForPropertyKey:propertyKey];
     NSString *keyPath = [NSString stringWithFormat:@"values.%@", resolvedKey];
 
+    // Unbind any existing NSValueBinding first so re-binding is safe
+    [control unbind:NSValueBinding];
+
     [control bind:NSValueBinding
          toObject:self.defaultsController
       withKeyPath:keyPath
           options:options];
+
+    // Attach cleanup helper so [control unbind:NSValueBinding] runs automatically on dealloc
+    NSMutableDictionary<NSBindingName, GVBindingCleanupHelper *> *cleanups =
+        objc_getAssociatedObject(control, kGVBindingCleanupKey);
+    if (!cleanups) {
+        cleanups = [NSMutableDictionary dictionary];
+        objc_setAssociatedObject(control, kGVBindingCleanupKey, cleanups, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    cleanups[NSValueBinding] = [[GVBindingCleanupHelper alloc] initWithControl:control
+                                                                       binding:NSValueBinding];
 }
 
 @end
