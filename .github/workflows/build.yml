@@ -2,9 +2,9 @@ name: Build XQuartz
 
 on:
   push:
-    branches: [ master, main ]
+    branches: [ main-apple, main, mine, ci ]
   pull_request:
-    branches: [ master, main ]
+    branches: [ main-apple, main, mine, ci ]
   workflow_dispatch:
 
 jobs:
