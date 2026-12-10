@@ -615,7 +615,7 @@ do_cmake_build() {
         mkdir -p "${build_dir}" || die "Failed to create build directory: ${build_dir}"
         pushd "${build_dir}" || die "Could not change directory to ${build_dir}"
 
-        [[ "${SKIP_CLEAN}" == "YES" ]] || cmake --build --target clean
+        #[[ "${SKIP_CLEAN}" == "YES" ]] || cmake --build . --target clean
 
         if [ "${arch}" == "i386" ] ; then
             sdkdir=${SDKROOT_i386}
