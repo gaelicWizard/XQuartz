@@ -359,7 +359,10 @@ do_autotools_build() {
     ${MAKE} distclean || true
 
     [[ -f 'docbook.am' || -f 'devbook.am' ]] && \
-        local MAKE_OPTS="${MAKE_OPTS} XORG_SGML_PATH='${XORG_SGML_PATH}' STYLESHEET_SRCDIR='${STYLESHEET_SRCDIR}' XSL_STYLESHEET='${XSL_STYLESHEET}'"
+        local MAKE_OPTS="${MAKE_OPTS} XORG_SGML_PATH=${XORG_SGML_PATH} STYLESHEET_SRCDIR=${STYLESHEET_SRCDIR} XSL_STYLESHEET=${XSL_STYLESHEET}"
+
+    grep -q 'MAPFILES_PATH' < Makefile.am && \
+        local MAKE_OPTS="${MAKE_OPTS} UTIL_DIR=$DESTDIR/opt/X11/share/fonts/util"
 
     case ${PROJECT} in
     xterm)
