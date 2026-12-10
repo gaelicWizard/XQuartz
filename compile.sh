@@ -359,10 +359,10 @@ do_autotools_build() {
     ${MAKE} distclean || true
 
     [[ -f 'docbook.am' || -f 'devbook.am' ]] && \
-        local MAKE_OPTS="${MAKE_OPTS} XORG_SGML_PATH=${XORG_SGML_PATH} STYLESHEET_SRCDIR=${STYLESHEET_SRCDIR} XSL_STYLESHEET=${XSL_STYLESHEET}"
+        local MAKE_OPTS="${MAKE_OPTS} XORG_SGML_PATH='${XORG_SGML_PATH}' STYLESHEET_SRCDIR='${STYLESHEET_SRCDIR}' XSL_STYLESHEET='${XSL_STYLESHEET}'"
 
     grep -q 'MAPFILES_PATH' < Makefile.am && \
-        local MAKE_OPTS="${MAKE_OPTS} UTIL_DIR=$DESTDIR/opt/X11/share/fonts/util"
+        local MAKE_OPTS="${MAKE_OPTS} UTIL_DIR='$DESTDIR/opt/X11/share/fonts/util'"
 
     case ${PROJECT} in
     xterm)
@@ -615,7 +615,7 @@ do_cmake_build() {
         mkdir -p "${build_dir}" || die "Failed to create build directory: ${build_dir}"
         pushd "${build_dir}" || die "Could not change directory to ${build_dir}"
 
-        [[ "${SKIP_CLEAN}" == "YES" ]] || cmake --build "${build_dir}" --target clean
+        [[ "${SKIP_CLEAN}" == "YES" ]] || cmake --build --target clean
 
         if [ "${arch}" == "i386" ] ; then
             sdkdir=${SDKROOT_i386}
