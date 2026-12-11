@@ -1340,7 +1340,7 @@ do_autotools_build src/xorg/driver/xf86-video-nested EXEC
 
 do_meson_build src/xquartz/xserver EXEC
 install -m 0755 -d "${DESTDIR}${APPLICATION_PATH}/Xquartz.app/Contents/lib"
-ln -f "${DESTDIR}${PREFIX}/lib/lib"{pixman-1.0,Xfont2.2,Xdmcp.6,AppleWM.7,Xfixes.3,X11.6,Xau.6}.dylib "${DESTDIR}${APPLICATION_PATH}/Xquartz.app/Contents/lib"
+ln -f "${DESTDIR}${PREFIX}/lib/lib"{pixman-1.0,Xfont2.2,Xdmcp.6,AppleWM.7,Xfixes.3,X11.6,Xau.6,xcb.1.}.dylib "${DESTDIR}${APPLICATION_PATH}/Xquartz.app/Contents/lib"
 ln -f "${DESTDIR}${PREFIX}/bin/Xquartz" "${DESTDIR}${APPLICATION_PATH}/Xquartz.app/Contents/MacOS"
 install -m 0755 -d "${DESTDIR}${APPLICATION_PATH}/Xquartz.app/Contents/LaunchServices"
 ln -f "${DESTDIR}${PREFIX}/libexec/privileged_startx" "${DESTDIR}${APPLICATION_PATH}/Xquartz.app/Contents/LaunchServices"
