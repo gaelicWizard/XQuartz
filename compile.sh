@@ -1092,10 +1092,10 @@ do_autotools_build src/libpng/libpng16 LIB
 
 do_cmake_build src/epoll-shim EXEC
 
+do_meson_build src/fontconfig LIB
+
 do_meson_build src/freetype2 LIB
 do_meson_build src/pixman LIB
-
-do_meson_build src/fontconfig LIB
 
 do_autotools_build src/xorg/util/macros EXEC
 
