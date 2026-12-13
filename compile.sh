@@ -1099,8 +1099,8 @@ do_meson_build src/fontconfig LIB
 
 do_autotools_build src/xorg/util/macros EXEC
 
-do_autotools_build src/xorg/doc/xorg-docs EXEC
 do_autotools_build src/xorg/doc/xorg-sgml-doctools EXEC
+do_autotools_build src/xorg/doc/xorg-docs EXEC
 
 do_meson_build src/xorg/proto/xorgproto EXEC
 do_autotools_build src/xorg/proto/xcbproto EXEC
