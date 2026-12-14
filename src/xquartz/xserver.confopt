@@ -3,6 +3,9 @@
 -Dxnest=false \
 -Dxorg=false \
 -Dxvfb=false \
+-Ddocs=false \
+-Ddevel-docs=false \
+-Ddocs-pdf=false \
 -Dapple-application-name=XQuartz \
 -Dbundle-id-prefix=${IDENTIFIER_PREFIX} \
 -Dbundle-version=${APPLICATION_VERSION} \
