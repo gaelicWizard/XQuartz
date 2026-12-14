@@ -3,6 +3,9 @@
 -Dxnest=false \
 -Dxorg=false \
 -Dxvfb=false \
+-Dglamor=false \
+-Dpciaccess=false \
+-Dint10=false \
 -Ddocs=false \
 -Ddevel-docs=false \
 -Ddocs-pdf=false \
