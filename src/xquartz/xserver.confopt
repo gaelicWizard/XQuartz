@@ -1,8 +1,8 @@
 -Dxcsecurity=true \
--Dxephyr=false \
--Dxnest=false \
--Dxorg=false \
--Dxvfb=false \
+-Dxorg=true \
+-Dxephyr=true \
+-Dxnest=true \
+-Dxvfb=true \
 -Dglamor=false \
 -Dpciaccess=false \
 -Dint10=false \

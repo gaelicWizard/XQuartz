@@ -1301,7 +1301,7 @@ do_autotools_build src/xorg/font/sony-misc LIB
 do_autotools_build src/xorg/font/sun-misc LIB
 do_autotools_build src/xorg/font/winitzki-cyrillic LIB
 do_autotools_build src/xorg/font/xfree86-type1 LIB
-do_meson_build src/wayland EXEC
+#do_meson_build src/wayland EXEC
 
 do_meson_build src/mesa/mesa LIB
 do_meson_build src/mesa/glu LIB
@@ -1331,10 +1331,10 @@ do_meson_build src/cairo LIB
 
 do_meson_build src/xkeyboard-config LIB
 
-do_meson_build src/wayland-protocols EXEC
-do_meson_build src/xorg/xwayland EXEC
+#do_meson_build src/wayland-protocols EXEC
+#do_meson_build src/xorg/xwayland EXEC
 
-do_meson_build src/xorg/xserver EXEC
+#do_meson_build src/xorg/xserver EXEC
 do_autotools_build src/xorg/driver/xf86-input-void EXEC
 do_autotools_build src/xorg/driver/xf86-video-dummy EXEC
 do_autotools_build src/xorg/driver/xf86-video-nested EXEC
